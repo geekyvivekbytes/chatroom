@@ -24,6 +24,16 @@ export class Chatroom {
     return this.decoder.decode(this.buffer.slice(0, bytesRead));
   }
 
+  async #removeUser(userId) {
+    const indexToRemove = this.users.findIndex((user) =>
+      user.userId === userId
+    );
+    this.users.splice(indexToRemove, 1);
+    if (this.users.length === 1) {
+      await this.#broadcastWhenOnlyOneMember();
+    }
+  }
+
   async #broadcast(userId, message) {
     for (const user of this.users) {
       if (user.userId !== userId) {
@@ -41,6 +51,11 @@ export class Chatroom {
   async #broadcastUserJoin(userId, name) {
     const message = `>> ${name} join the chat\n`;
     await this.#broadcast(userId, message);
+  }
+
+  async #broadcastWhenOnlyOneMember() {
+    const message = "Wait for one member to start converstaion...\n";
+    await this.#broadcast(-1, message);
   }
 
   async #addUser(connection) {
@@ -62,6 +77,7 @@ export class Chatroom {
 
       if (message === null) {
         await connection.close();
+        await this.#removeUser(userId);
         return;
       }
 
@@ -72,7 +88,9 @@ export class Chatroom {
 
   async handleUsers(connection) {
     const user = await this.#addUser(connection);
-
+    if (this.users.length === 1) {
+      this.#broadcastWhenOnlyOneMember();
+    }
     this.#handleUser(user);
   }
 }
