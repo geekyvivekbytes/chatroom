@@ -24,23 +24,42 @@ const broadcast = async (userId, message, users) => {
   }
 };
 
-const broadcastUserLeft = async (userId, chatroom) => {
-  const message = `>> ${name} left the chat\n`;
-  await broadcast(userId, message, chatroom.getUsers());
+const showAvailableMembers = async (userId, connection, chatroom) => {
+  const availableMembers = chatroom.otherMembers({ userId });
+  const listOfMember = availableMembers.reduce(
+    (acc, name, i) => acc + `${i + 1}.${name}`,
+    "",
+  );
+
+  const messageBody = listOfMember === ""
+    ? "wait for others to join currently no one"
+    : listOfMember;
+
+  const formattedMessage = `\n ${messageBody} available in chat \n`;
+  await writeMessage(connection, formattedMessage);
 };
 
-const handleUser = async (connection, userId, chatroom) => {
+const statusMessageTemplate = {
+  join: (name) => `>> ${name} join the chatroom\n`,
+  left: (name) => `>> ${name} left the chat\n`,
+};
+
+const handleUser = async ({ connection, userId }, chatroom) => {
+  await showAvailableMembers(userId, connection, chatroom);
+
   const name = chatroom.getUserName({ userId });
 
-  const joinMessage = `>> ${name} join the chatroom\n`;
-  broadcast(userId, joinMessage, chatroom.getUsers());
+  const message = statusMessageTemplate.join(name);
+  await broadcast(userId, message, chatroom.getUsers());
 
   while (true) {
     const userMessage = await readMessage(connection, chatroom);
 
     if (userMessage === null || userMessage.trim() === "[exit]") {
       await connection.close();
-      await broadcastUserLeft(userId, chatroom);
+
+      const message = statusMessageTemplate.left(name);
+      await broadcast(userId, message, chatroom.getUsers());
       chatroom.removeUser({ userId });
       return;
     }
@@ -64,8 +83,7 @@ const takeUserInfo = async (connection, chatroom) => {
 const handleUsers = async (connection, chatroom) => {
   const userInfo = await takeUserInfo(connection, chatroom);
   chatroom.addUser({ userInfo });
-
-  handleUser(userInfo.connection, userInfo.userId, chatroom);
+  handleUser(userInfo, chatroom);
 };
 
 export const connectionHandler = async (listener) => {

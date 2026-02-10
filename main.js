@@ -1,4 +1,4 @@
-import { connectionHandler } from "./src/chatroom_hander.js";
+import { connectionHandler } from "./src/chatroom_handler.js";
 
 const main = () => {
   const listener = Deno.listen(

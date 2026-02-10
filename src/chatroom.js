@@ -31,7 +31,12 @@ export class Chatroom {
     this.#users.push(userInfo);
   }
 
+  otherMembers({ userId }) {
+    const members = this.#users.filter((user) => user.userId !== userId);
+    return members.map(({ name }) => name);
+  }
+
   getUsers() {
-    return this.#users;
+    return [...this.#users];
   }
 }
